@@ -1,0 +1,63 @@
+#Program Node B
+#include <painlessMesh.h>   // Library komunikasi jaringan mesh ESP32
+
+//----------------------------------------------------------
+// Konfigurasi jaringan mesh
+//----------------------------------------------------------
+#define MESH_PREFIX     "MeshSkripsi"   // Nama jaringan mesh
+#define MESH_PASSWORD   "12345678"      // Password jaringan mesh
+#define MESH_PORT       5555            // Port komunikasi mesh
+
+//----------------------------------------------------------
+// Membuat scheduler untuk mengatur proses mesh
+//----------------------------------------------------------
+Scheduler userScheduler;
+
+//----------------------------------------------------------
+// Membuat objek mesh ESP32
+//----------------------------------------------------------
+painlessMesh mesh;
+
+//----------------------------------------------------------
+// Fungsi setup() dijalankan sekali saat ESP32 dinyalakan
+//----------------------------------------------------------
+void setup() {
+
+  // Memulai komunikasi serial dengan baudrate 115200 bps
+  Serial.begin(115200);
+
+  // Inisialisasi jaringan mesh menggunakan nama, password,
+  // scheduler, dan port yang telah ditentukan
+  mesh.init(MESH_PREFIX,
+            MESH_PASSWORD,
+            &userScheduler,
+            MESH_PORT);
+
+  // Menampilkan ID unik Node B pada Serial Monitor
+  Serial.printf("Node B siap | ID: %u\n",
+                mesh.getNodeId());
+}
+
+//----------------------------------------------------------
+// Fungsi loop() berjalan terus menerus
+//----------------------------------------------------------
+void loop() {
+
+  // Memperbarui status jaringan mesh
+  // agar Node B tetap terhubung dengan node lainnya
+  mesh.update();
+
+  // Variabel untuk menyimpan waktu terakhir menampilkan status
+  static unsigned long lastPrint = 0;
+
+  // Menampilkan status setiap 5 detik
+  if (millis() - lastPrint > 5000) {
+
+    // Menampilkan informasi bahwa Node B masih aktif
+    Serial.printf("Node B aktif | ID: %u\n",
+                  mesh.getNodeId());
+
+    // Memperbarui waktu terakhir penampilan status
+    lastPrint = millis();
+  }
+}
