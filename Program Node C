@@ -1,0 +1,124 @@
+#Program Node C
+#include <painlessMesh.h>   // Library komunikasi jaringan mesh ESP32
+
+//----------------------------------------------------------
+// Konfigurasi jaringan mesh
+//----------------------------------------------------------
+#define MESH_PREFIX     "MeshSkripsi"   // Nama jaringan mesh
+#define MESH_PASSWORD   "12345678"      // Password jaringan mesh
+#define MESH_PORT       5555            // Port komunikasi mesh
+
+//----------------------------------------------------------
+// Membuat scheduler mesh
+//----------------------------------------------------------
+Scheduler userScheduler;
+
+//----------------------------------------------------------
+// Membuat objek mesh
+//----------------------------------------------------------
+painlessMesh mesh;
+
+//----------------------------------------------------------
+// Variabel untuk menyimpan waktu broadcast terakhir
+//----------------------------------------------------------
+unsigned long lastBroadcast = 0;
+
+//----------------------------------------------------------
+// Status broadcast Node C
+// false = broadcast aktif
+// true  = broadcast dihentikan
+//----------------------------------------------------------
+bool broadcastDone = false;
+
+//----------------------------------------------------------
+// Fungsi callback saat Node C menerima pesan
+//----------------------------------------------------------
+void receivedCallback(uint32_t from, String &msg) {
+
+  //--------------------------------------------------------
+  // Jika menerima paket DATA_x dari Node A
+  //--------------------------------------------------------
+  if (msg.startsWith("DATA_")) {
+
+    // Menampilkan isi pesan dan ID pengirim
+    Serial.printf("[C] Terima: %s | dari ID: %u\n",
+                  msg.c_str(),
+                  from);
+
+    // Mengirim balasan ACK ke Node A
+    mesh.sendSingle(from, "ACK");
+
+    // Menampilkan status ACK pada Serial Monitor
+    Serial.println("[C] ACK dikirim");
+  }
+
+  //--------------------------------------------------------
+  // Jika menerima perintah menghentikan broadcast
+  //--------------------------------------------------------
+  if (msg == "STOP_BROADCAST") {
+
+    // Broadcast identitas Node C dihentikan
+    broadcastDone = true;
+
+    Serial.println("[C] Broadcast dihentikan");
+  }
+
+  //--------------------------------------------------------
+  // Jika menerima perintah memulai broadcast kembali
+  //--------------------------------------------------------
+  if (msg == "START_BROADCAST") {
+
+    // Broadcast identitas Node C diaktifkan kembali
+    broadcastDone = false;
+
+    Serial.println("[C] Broadcast diaktifkan kembali");
+  }
+}
+
+//----------------------------------------------------------
+// Fungsi setup() dijalankan sekali saat ESP32 dinyalakan
+//----------------------------------------------------------
+void setup() {
+
+  // Memulai komunikasi serial
+  Serial.begin(115200);
+
+  // Inisialisasi jaringan mesh
+  mesh.init(MESH_PREFIX,
+            MESH_PASSWORD,
+            &userScheduler,
+            MESH_PORT);
+
+  // Menentukan fungsi callback ketika menerima pesan
+  mesh.onReceive(&receivedCallback);
+
+  // Menampilkan ID Node C
+  Serial.printf("Node C siap | ID: %u\n",
+                mesh.getNodeId());
+}
+
+//----------------------------------------------------------
+// Fungsi loop() berjalan terus-menerus
+//----------------------------------------------------------
+void loop() {
+
+  // Memperbarui jaringan mesh
+  mesh.update();
+
+  //--------------------------------------------------------
+  // Jika broadcast belum dihentikan dan telah melewati
+  // interval 5 detik, maka Node C akan mengirim identitasnya
+  //--------------------------------------------------------
+  if (!broadcastDone &&
+      millis() - lastBroadcast > 5000) {
+
+    // Mengirim broadcast identitas Node C
+    mesh.sendBroadcast("NODE_C");
+
+    // Menampilkan status broadcast
+    Serial.println("[C] Broadcast NODE_C");
+
+    // Menyimpan waktu broadcast terakhir
+    lastBroadcast = millis();
+  }
+}
